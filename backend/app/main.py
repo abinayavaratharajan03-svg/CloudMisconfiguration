@@ -14,6 +14,7 @@ from backend.app.api.scan import (
     history_router
 )
 from backend.app.api.local_scan import router as local_scan_router
+from backend.app.db.init_db import initialize_database
 
 
 app = FastAPI(
@@ -21,6 +22,12 @@ app = FastAPI(
     version=APP_VERSION,
     description="AWS Cloud Misconfiguration Detection System"
 )
+
+
+# Initialize database when the application starts.
+@app.on_event("startup")
+def startup_event():
+    initialize_database()
 
 
 # CORS Configuration
