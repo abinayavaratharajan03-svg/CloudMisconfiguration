@@ -2,7 +2,7 @@
 import logging
 
 import boto3
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from moto import mock_aws
 
 from backend.app.core.config import AWS_REGION
@@ -15,8 +15,8 @@ from backend.app.scanners.iam_scanner import (
 
 from backend.app.rules.rules_engine import evaluate_findings
 from backend.app.services.risk_assessment import assess_risk
-
 from backend.app.services.database_service import save_findings
+from backend.app.services.rate_limiter import check_demo_rate_limit
 
 from backend.app.schemas.scan import ScanResponse
 
@@ -48,7 +48,11 @@ def process_local_findings(findings):
 
 
 # Local S3 Demo Scan
-@router.post("/s3", response_model=ScanResponse)
+@router.post(
+    "/s3",
+    response_model=ScanResponse,
+    dependencies=[Depends(check_demo_rate_limit)]
+)
 def local_s3_scan():
 
     try:
@@ -102,7 +106,11 @@ def local_s3_scan():
 
 
 # Local IAM Demo Scan
-@router.post("/iam", response_model=ScanResponse)
+@router.post(
+    "/iam",
+    response_model=ScanResponse,
+    dependencies=[Depends(check_demo_rate_limit)]
+)
 def local_iam_scan():
 
     try:

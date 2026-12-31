@@ -3,9 +3,10 @@ import boto3
 import ipaddress
 import logging
 
-from backend.app.core.config import AWS_REGION
 from fastapi import APIRouter, HTTPException, Path
 from botocore.exceptions import NoCredentialsError, BotoCoreError
+
+from backend.app.core.config import AWS_REGION
 
 from backend.app.scanners.s3_scanner import scan_s3_bucket
 from backend.app.scanners.iam_scanner import (
@@ -18,19 +19,23 @@ from backend.app.services.risk_assessment import assess_risk
 
 from backend.app.services.database_service import (
     save_findings,
-    get_all_findings
+    get_local_findings
 )
 
 from backend.app.schemas.scan import ScanResponse
 
 
-# Logging configuration
 logger = logging.getLogger(__name__)
 
 
 router = APIRouter(
     prefix="/api/scan",
     tags=["Cloud Security Scanning"]
+)
+
+history_router = APIRouter(
+    prefix="/api/scan",
+    tags=["Scan History"]
 )
 
 
@@ -84,10 +89,7 @@ def scan_s3(
 
         s3_client = boto3.client("s3", region_name=AWS_REGION)
 
-        findings = scan_s3_bucket(
-            bucket_name,
-            s3_client
-        )
+        findings = scan_s3_bucket(bucket_name, s3_client)
 
         evaluated_findings = evaluate_findings(findings)
         assessed_findings = assess_risk(evaluated_findings)
@@ -107,7 +109,6 @@ def scan_s3(
 
     except NoCredentialsError:
         logger.warning("AWS credentials are not configured for S3 scanning.")
-
         raise HTTPException(
             status_code=503,
             detail="AWS credentials are not configured."
@@ -115,7 +116,6 @@ def scan_s3(
 
     except BotoCoreError:
         logger.exception("AWS communication error during S3 scan.")
-
         raise HTTPException(
             status_code=502,
             detail="AWS service communication failed."
@@ -123,7 +123,6 @@ def scan_s3(
 
     except Exception:
         logger.exception("Unexpected error during S3 scan.")
-
         raise HTTPException(
             status_code=500,
             detail="S3 scan failed. Check backend logs."
@@ -161,7 +160,6 @@ def scan_iam():
 
     except NoCredentialsError:
         logger.warning("AWS credentials are not configured for IAM scanning.")
-
         raise HTTPException(
             status_code=503,
             detail="AWS credentials are not configured."
@@ -169,7 +167,6 @@ def scan_iam():
 
     except BotoCoreError:
         logger.exception("AWS communication error during IAM scan.")
-
         raise HTTPException(
             status_code=502,
             detail="AWS service communication failed."
@@ -177,7 +174,6 @@ def scan_iam():
 
     except Exception:
         logger.exception("Unexpected error during IAM scan.")
-
         raise HTTPException(
             status_code=500,
             detail="IAM scan failed. Check backend logs."
@@ -185,16 +181,16 @@ def scan_iam():
 
 
 # Scan History Endpoint
-@router.get("/history", response_model=ScanResponse)
+@history_router.get("/history", response_model=ScanResponse)
 def get_scan_history():
 
     try:
-        logger.info("Retrieving scan history.")
+        logger.info("Retrieving local demo scan history.")
 
-        records = get_all_findings()
+        records = get_local_findings()
 
         logger.info(
-            "Scan history retrieved. Records: %d",
+            "Local scan history retrieved. Records: %d",
             len(records)
         )
 
@@ -206,7 +202,6 @@ def get_scan_history():
 
     except Exception:
         logger.exception("Failed to retrieve scan history.")
-
         raise HTTPException(
             status_code=500,
             detail="Unable to retrieve scan history."

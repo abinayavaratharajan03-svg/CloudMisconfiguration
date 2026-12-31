@@ -22,6 +22,14 @@ AWS_REGION = os.getenv(
 
 SCAN_MODE = "read-only"
 
+# Enable real AWS scan routes only when explicitly configured.
+ENABLE_LIVE_AWS_SCANS = (
+    os.getenv("ENABLE_LIVE_AWS_SCANS", "false").lower() == "true"
+)
+
+# Deployed frontend URL for CORS configuration.
+FRONTEND_URL = os.getenv("FRONTEND_URL", "").rstrip("/")
+
 SUPPORTED_SERVICES = [
     "S3",
     "IAM"

@@ -168,7 +168,7 @@ def test_scan_history_with_records():
         }
     ]
 
-    database_service.save_findings(test_findings)
+    database_service.save_findings(test_findings,source="local")
 
     response = client.get("/api/scan/history")
 
@@ -185,3 +185,69 @@ def test_scan_history_with_records():
     assert finding["service"] == "S3"
     assert finding["severity"] == "High"
     assert finding["risk_score"] == 75
+# 5. Test public history hides non-local findings
+def test_scan_history_excludes_non_local_records():
+
+    local_findings = [
+        {
+            "resource": "local-demo-bucket",
+            "service": "S3",
+            "issue": "Demo local finding",
+            "severity": "High",
+            "status": "High Risk",
+            "risk_score": 75,
+            "risk_level": "High"
+        }
+    ]
+
+    private_findings = [
+        {
+            "resource": "private-aws-bucket",
+            "service": "S3",
+            "issue": "Private AWS finding",
+            "severity": "Critical",
+            "status": "Critical Risk",
+            "risk_score": 90,
+            "risk_level": "Critical"
+        },
+        {
+            "resource": "unknown-resource",
+            "service": "IAM",
+            "issue": "Unknown source finding",
+            "severity": "Medium",
+            "status": "Medium Risk",
+            "risk_score": 50,
+            "risk_level": "Medium"
+        }
+    ]
+
+    database_service.save_findings(
+        local_findings,
+        source="local"
+    )
+
+    database_service.save_findings(
+        private_findings,
+        source="aws"
+    )
+
+    database_service.save_findings(
+        private_findings
+    )
+
+    response = client.get("/api/scan/history")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total_findings"] == 1
+    assert data["findings"][0]["resource"] == "local-demo-bucket"
+
+    returned_resources = [
+        finding["resource"]
+        for finding in data["findings"]
+    ]
+
+    assert "private-aws-bucket" not in returned_resources
+    assert "unknown-resource" not in returned_resources

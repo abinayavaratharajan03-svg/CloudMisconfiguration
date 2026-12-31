@@ -42,7 +42,7 @@ def save_findings(findings, source="unknown"):
         db.close()
 
 
-# Retrieve all saved scan findings
+# Retrieve all saved scan findings (internal use)
 def get_all_findings():
 
     db = SessionLocal()
@@ -51,6 +51,26 @@ def get_all_findings():
         findings = (
             db.query(ScanResult)
             .order_by(ScanResult.id.desc())
+            .all()
+        )
+
+        return findings
+
+    finally:
+        db.close()
+
+
+# Retrieve only local demo findings for public history
+def get_local_findings(limit=100):
+
+    db = SessionLocal()
+
+    try:
+        findings = (
+            db.query(ScanResult)
+            .filter(ScanResult.source == "local")
+            .order_by(ScanResult.id.desc())
+            .limit(limit)
             .all()
         )
 
